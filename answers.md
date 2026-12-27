@@ -1,3 +1,25 @@
+# Zippto Night Owl — answers and query trail
+
+All currency values are INR. The executable analysis is [`analyze_zippto.py`](../analyze_zippto.py); its generated metrics are in [`results.json`](results.json). Queries below are the Python/pandas expressions used against the cleaned data, not hand-entered answer calculations.
+
+| # | Answer | Query that produced it |
+|---:|---|---|
+| 1 | **316,981 delivered orders** across the full dataset. | `len(orders)` where `orders = dedup[(dedup.status == "DELIVERED") & ~dedup.is_test]` |
+| 2 | **Net GMV since launch by city (ranked):** Bengaluru ₹32,123,771.74; Mumbai ₹29,164,027.49; Gurugram ₹17,017,372.66; Hyderabad ₹16,815,852.52. | `since.assign(net_gmv=since.gmv + since.refund_gmv).groupby("city").net_gmv.sum().sort_values(ascending=False)` |
+| 3 | **16.89%** of delivered orders since launch were night orders (29,343 of 173,726). | `since.night.mean() * 100` |
+| 4 | **Night AOV ₹475.08; day AOV ₹575.30.** | `since.groupby("band").gmv.mean()` |
+| 5 | **On time:** night **80.31%**; day **66.58%**. | `since.groupby("band").apply(lambda d: (d.delivered_minutes <= d.promised_minutes).mean() * 100)` |
+| 6 | **Contribution/order:** night **−₹24.36**; day **₹94.88**. Night contribution is negative. | `since.groupby("band").contribution.mean()`; contribution = 22% × (GMV − linked refunds − discount) + delivery fee − rider − ₹7 packaging − allocated night store cost. |
+| 7 | **Hyderabad**, at **−₹54.67/night order**, the most negative city. | `since[since.night].groupby("city").contribution.mean().sort_values()` |
+| 8 | **85.72%** of night customers placed at least two night orders (**7,687 of 8,968**). | `since[since.night].groupby("customer_id").size().ge(2).mean() * 100` |
+| 9 | **Refunded GMV / GMV:** night **2.72%**; day **1.81%**. | `since.groupby("band").apply(lambda d: -d.refund_gmv.sum() / d.gmv.sum() * 100)` |
+| 10 | **3,702 duplicate order rows removed.** | `raw.duplicated("order_id", keep="first").sum()` |
+| 11 | **102,224 raw rows** carry an explicit UTC `Z` timestamp. | `raw.created_at.str.endswith("Z", na=False).sum()` |
+| 12 | **Free delivery:** 15,754 night orders / 21,098 assigned users = **0.7467 orders/user**. **Control:** 13,589 / 20,902 = **0.6501 orders/user**. Lift **+14.85%**. | `base = assignment LEFT JOIN per-customer night-order counts (fill zero); group by experiment_group; mean(night_orders); lift = (free_mean/control_mean - 1)*100` |
+
+Counts in Q3/Q8 come from the full cleaned order population for the launch period (173,726 orders; 4,200 distinct night customers). Refund rows are linked by stripping the `-R` suffix from the refund `order_id` and added as negative GMV to the originating delivered order.
+
+## Cleaning ledger
 
 | Issue | Before | After / fix |
 |---|---:|---|
