@@ -1,0 +1,32 @@
+
+| Issue | Before | After / fix |
+|---|---:|---|
+| Duplicate order rows | 340,249 raw rows; **3,702** repeated `order_id` rows | 336,547 unique IDs after retaining one row per ID. Repeated IDs agree on customer, store, status, money, and delivery fields; source, city casing, and timestamp representation vary across the app/legacy copies. |
+| City aliases / case | **102,359** rows used noncanonical values (`Bombay`, `mumbai`, `bengaluru`, `Bangalore`, `BLR`, `Gurgaon`, `gurugram`, `hyderabad`, `Hyd`) | Normalized to Bengaluru, Mumbai, Gurugram, Hyderabad; all rows mapped to those four cities |
+| UTC vs IST timestamps | **102,224** explicit UTC `Z` rows; remaining **238,025** naive local timestamps | UTC rows shifted to IST; naive timestamps localized to IST before hour/day and launch filters |
+| Refunds | **10,128** raw negative `REFUNDED` rows | **10,005** after duplicate removal; kept separate, linked via base order ID and applied as negative GMV |
+| Test orders | **917** raw test rows | **900** after duplicate removal; excluded from delivered-order analysis (870 delivered test rows excluded) |
+| Non-delivered statuses | 8,793 cancelled and 10,128 refunded raw rows (some repeated IDs) | Excluded from delivered-order denominator; refund rows retained only as linked financial adjustments |
+
+## Experiment readout
+
+Assignment is close to even (21,098 free delivery; 20,902 control). Pre-period user-level order means were 3.408 vs 3.414 (Welch p=0.826); pre-period GMV means were ₹1,961.78 vs ₹1,972.91 (p=0.534), which gives no observed imbalance on these checks.
+
+| Outcome | Free delivery | Control | Effect and uncertainty |
+|---|---:|---:|---|
+| At least one night order | 21.53% | 21.18% | +0.35 percentage points; 95% CI −0.43 to +1.14 pp; p=0.377 |
+| Night orders / assigned user | 0.7467 | 0.6501 | +0.0966; 95% CI +0.0670 to +0.1262; Welch p=1.66e−10; relative lift +14.85% |
+| Night GMV AOV | ₹475.54 | ₹474.54 | +₹0.99; 95% CI −₹4.19 to +₹6.18; p=0.707 |
+| Night contribution / assigned user | −₹26.70 | −₹7.25 | −₹19.45; 95% CI −₹20.81 to −₹18.10; Welch p<0.001 |
+
+Observed night contribution per order was −₹35.76 for free delivery and −₹11.15 for control. The per-assigned-user outcome above includes zero-order users and is the experiment's intention-to-treat margin comparison.
+
+Frequency lift fades across the eight launch weeks: weekly lift is +36.6%, +27.2%, +12.0%, +14.4%, +10.2%, +12.5%, +7.5%, then −0.03%. That pattern is consistent with a novelty effect; week 8 is effectively flat. The overall user-level count test is Welch’s t-test, and the stated CIs are Welch 95% intervals. Conversion uses a two-proportion normal interval; AOV uses an order-level Welch interval. AOV and conversion are not statistically distinguishable in this sample. Per-user margin is a consequential loss for the free-delivery arm: observed fee subsidy and the high night operating cost exceed the incremental frequency's value under this cost model.
+
+## Cost allocation
+
+There are 16 night-enabled stores and 56 calendar nights in the observed post-launch window: 896 store-nights × ₹2,300 = **₹2,060,800**. In this dataset every store-night has at least one night order. Populated store-night cost is divided among that store-night's orders. If a store-night has no orders, its fixed cost is still included and allocated across that city's enabled-store night orders.
+
+## Reproducibility and limitations
+
+Run `python analyze_zippto.py` from the project folder. The analysis uses the delivered/test-clean order population, links refund rows to delivered orders, and uses all assignment rows—including assigned users with zero night orders—for experiment frequency. The experiment's repeat-frequency result is positive but does not show a sustained weekly lift by week 8. Contribution assumes the supplied 22% goods margin and does not add unprovided labor, payment, or acquisition costs. Dashboard/report are local artifacts; public hosting requires publishing them to an account/repository.
